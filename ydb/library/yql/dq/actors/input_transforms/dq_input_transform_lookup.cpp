@@ -3,6 +3,7 @@
 #include <ydb/library/actors/core/actor_bootstrapped.h>
 #include <ydb/library/actors/core/hfunc.h>
 #include <ydb/library/yql/dq/actors/compute/dq_compute_actor_async_io_factory.h>
+#include <ydb/library/yql/dq/runtime/dq_transport.h>
 #include <ydb/library/yql/dq/runtime/streaming/dq_compute_actor_watermarks.h>
 
 #include <yql/essentials/minikql/computation/mkql_key_payload_value_lru_cache.h>
@@ -390,6 +391,8 @@ private:
             }
             if (outputRowItems[i].IsString()) {
                 PayloadExtraSize += outputRowItems[i].AsStringRef().size();
+            } else if (outputRowItems[i].IsBoxed()) {
+                PayloadExtraSize += TDqDataSerializer::EstimateSize(outputRowItems[i], OutputRowType->GetElementType(i));
             }
         }
         ReadyQueue.PushRow(outputRowItems, OutputRowType->GetElementsCount());
@@ -973,6 +976,8 @@ private:
             }
             if (outputRowItems[i].IsString()) {
                 PayloadExtraSize += outputRowItems[i].AsStringRef().size();
+            } else if (outputRowItems[i].IsBoxed()) {
+                PayloadExtraSize += TDqDataSerializer::EstimateSize(outputRowItems[i], OutputRowType->GetElementType(i));
             }
         }
     }
@@ -996,6 +1001,8 @@ private:
                     auto& item = outputListItems[i][subRowIdx] = lookupPayload.GetElement(index);
                     if (item.IsString()) {
                         PayloadExtraSize += item.AsStringRef().size();
+                    } else if (item.IsBoxed()) {
+                        PayloadExtraSize += TDqDataSerializer::EstimateSize(item, LookupPayloadType->GetMemberType(index));
                     }
                 } break;
                 case EOutputRowItemSource::None:
