@@ -29,6 +29,7 @@
 #include <yql/essentials/minikql/mkql_type_builder.h>
 #include <yql/essentials/public/udf/arrow/util.h>
 #include <yql/essentials/public/udf/udf_type_printer.h>
+#include <yql/essentials/providers/common/structured_token/yql_token_builder.h>
 #include <yql/essentials/utils/yql_panic.h>
 
 #define YDB_LOG_THIS_FILE_COMPONENT NKikimrServices::KQP_COMPUTE
@@ -228,8 +229,10 @@ public:
             TRANSLATE(Profile, FULL);   // TRACE logging will remap to `STATS_MODE_PROFILE` (see below)
 #undef TRANSLATE
         }
-        if (auto token = LookupSource.GetToken(); !token.empty()) {
-            Token.emplace(token);
+        if (auto it = args.SecureParams.find("kqp:kikimr-lookup:token"); it != args.SecureParams.end()) {
+            auto parser = NYql::CreateStructuredTokenParser(it->second);
+            Y_ENSURE(parser.HasTransientToken());
+            Token.emplace(parser.GetTransientToken());
         }
         InitMonCounters(args.TaskCounters);
         auto guard = Guard(*Alloc);
